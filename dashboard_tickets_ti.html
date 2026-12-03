@@ -2458,7 +2458,7 @@ dashboard.listenCloud();
   var SHEET_ID = "1KTdFkipV5kOSaRtObLpiCrD1SFkZPIh-TaK0cYq2Yzg";
   var RANGE = "A3:L3000";
   var DKEY = "ti_dashboard_tickets_data_v1";
-  var SYNC_MS = 60000;
+  var SYNC_MS = 15000;
   var cbName = "__sheetsSyncCb";
   var lastSig = "";
 
@@ -2613,6 +2613,8 @@ dashboard.listenCloud();
     started = true;
     sync();
     setInterval(sync, SYNC_MS);
+    document.addEventListener("visibilitychange", function(){ if(!document.hidden) sync(); });
+    window.addEventListener("focus", sync);
   }
   if(window.storage && window.storage.ready){ start(); }
   else { window.addEventListener("storage-ready", start, { once: true }); setTimeout(start, 6000); }
