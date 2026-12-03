@@ -2579,7 +2579,7 @@ dashboard.listenCloud();
           else { resolve(null); }
         }catch(e){ resolve(null); }
       };
-      var url = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/gviz/tq?tqx=out:json;responseHandler:" + cbName + "&range=" + RANGE + "&headers=1";
+      var url = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/gviz/tq?tqx=out:json;responseHandler:" + cbName + "&range=" + RANGE + "&headers=1&_=" + Date.now();
       var s = document.createElement("script");
       s.src = url;
       s.onerror = function(){ resolve(null); };
@@ -2588,16 +2588,22 @@ dashboard.listenCloud();
     });
   }
   async function sync(){
-    if(!window.storage){ return; }
     try{
       chip("🔄 Sincronizando Google Sheets...", true);
       var table = await loadGviz();
       var tickets = table ? mapRows(table) : [];
       if(!tickets.length){ chip("⚠️ Sin datos de la hoja", false); return; }
       var sig = tickets.length + "|" + tickets.filter(function(t){return t.estado==="Abrir";}).length;
-      var payload = JSON.stringify({ rawData: tickets, uploadHistory: [], savedAt: Date.now(), source: "google_sheets" });
-      await window.storage.ready;
-      await window.storage.set(DKEY, payload, true);
+      var savedAt = Date.now();
+      // Aplica los datos al tablero de inmediato (KPIs, tickets abiertos y campanita).
+      try{
+        var app = (typeof dashboard !== "undefined" && dashboard) ? dashboard : (window.dashboard || null);
+        if(app){ app.lastAppliedSavedAt = savedAt; app.rawData = tickets; app.applyFilters(); }
+      }catch(_){}
+      if(window.storage){
+        var payload = JSON.stringify({ rawData: tickets, uploadHistory: [], savedAt: savedAt, source: "google_sheets" });
+        try{ await window.storage.ready; await window.storage.set(DKEY, payload, true); }catch(_){}
+      }
       lastSig = sig;
       var ab = tickets.filter(function(t){return t.estado==="Abrir";}).length;
       var re = tickets.filter(function(t){return t.reabierto > 0;}).length;
