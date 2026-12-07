@@ -63,6 +63,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-init.js"></script>
 <script src="auth-gate.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
   <div class="top-band">
@@ -91,6 +92,8 @@
 
     <div class="toolbar">
       <button class="btn primary" id="addRow">＋ Agregar compra</button>
+      <button class="btn" id="addFoto">📷 Foto de factura</button>
+      <input type="file" id="fotoFacturaInput" accept="image/*" capture="environment" style="display:none;">
       <button class="btn" id="addCat">🏷️ Nueva categoría</button>
       <div class="spacer"></div>
       <span class="sync-pill offline" id="syncPill">● Iniciando…</span>
@@ -125,6 +128,56 @@
 
   <footer>Portal interno · Área de Sistemas · Compras en proceso</footer>
   <div class="toast" id="toast"></div>
+
+  <div id="facturaModal" style="display:none; position:fixed; inset:0; background:rgba(10,30,20,0.55); z-index:9998; align-items:center; justify-content:center; padding:20px;">
+    <div style="background:#fff; border-radius:14px; max-width:560px; width:100%; max-height:88vh; overflow:auto; padding:20px 22px;">
+      <h3 style="margin:0 0 4px; font-family:'Oswald',sans-serif; color:#0d3d24; font-size:18px;">📷 Registrar compra desde foto</h3>
+      <p id="facturaStatus" style="margin:4px 0 14px; font-size:13px; color:#6b7680;">Selecciona o toma una foto de la factura/cotización.</p>
+
+      <img id="facturaPreview" style="max-width:100%; max-height:180px; border-radius:8px; border:1px solid #e0e5e2; display:none; margin-bottom:12px;">
+
+      <div id="facturaForm" style="display:none;">
+        <div style="background:#eef7f1; border:1px solid #d6ebdf; color:#2c5b43; border-radius:10px; padding:10px 14px; font-size:12.5px; margin-bottom:14px;">
+          Revisa los datos leídos de la foto y corrígelos si algo quedó mal. Nada se guarda hasta que hagas clic en "Guardar compra".
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px 14px;">
+          <label style="font-size:12px; color:#6b7680;">Categoría
+            <select id="fCategoria" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;"></select>
+          </label>
+          <label style="font-size:12px; color:#6b7680;">Proveedor
+            <input id="fProveedor" type="text" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;">
+          </label>
+          <label style="font-size:12px; color:#6b7680;">Marca
+            <input id="fMarca" type="text" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;">
+          </label>
+          <label style="font-size:12px; color:#6b7680;">Modelo
+            <input id="fModelo" type="text" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;">
+          </label>
+          <label style="font-size:12px; color:#6b7680;">Serial
+            <input id="fSerial" type="text" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;">
+          </label>
+          <label style="font-size:12px; color:#6b7680;">Fecha
+            <input id="fFecha" type="text" placeholder="AAAA-MM-DD" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;">
+          </label>
+          <label style="font-size:12px; color:#6b7680;">Cantidad
+            <input id="fCantidad" type="text" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;">
+          </label>
+          <label style="font-size:12px; color:#6b7680;">Valor unitario (COP)
+            <input id="fValor" type="text" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;">
+          </label>
+        </div>
+        <details style="margin-top:14px;">
+          <summary style="font-size:12px; color:#6b7680; cursor:pointer;">Ver texto completo leído de la foto (por si algún dato no se detectó)</summary>
+          <pre id="facturaRawText" style="white-space:pre-wrap; font-size:11.5px; color:#444; background:#f4f7f5; border-radius:8px; padding:10px; margin-top:8px; max-height:160px; overflow:auto;"></pre>
+        </details>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+        <button class="btn" id="facturaCancel">Cancelar</button>
+        <button class="btn primary" id="facturaGuardar" style="display:none;">Guardar compra</button>
+      </div>
+    </div>
+  </div>
 
 <script>
 (function(){
@@ -363,6 +416,151 @@
     customCats.push({key:nm, table:nm, icon:'📦'});
     saveCats(); render(); toast("Categoría creada: "+nm);
   }); }
+
+  /* ---- foto de factura (OCR) ---- */
+  function parseMoneyCO(s){
+    var n=parseFloat(String(s).replace(/\./g,'').replace(/,/g,'.').replace(/[^\d.]/g,''));
+    return isNaN(n)?0:n;
+  }
+  function parseFactura(text){
+    var joined = text || '';
+    var lines = joined.split(/\r?\n/).map(function(l){return l.trim();}).filter(Boolean);
+
+    var fecha='';
+    var mIso = joined.match(/(\d{4}-\d{2}-\d{2})/);
+    var mDmy = joined.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+    if (mIso) { fecha = mIso[1]; }
+    else if (mDmy) {
+      var d=mDmy[1].padStart(2,'0'), mo=mDmy[2].padStart(2,'0'), y=mDmy[3];
+      if (y.length===2) y='20'+y;
+      fecha = y+'-'+mo+'-'+d;
+    }
+
+    var proveedor='';
+    var mProv = joined.match(/(?:proveedor|raz[oó]n social|empresa|se[nñ]or(?:es)?)\s*[:\-]?\s*([^\n]+)/i);
+    if (mProv && mProv[1]) proveedor = mProv[1].trim().slice(0,80);
+    if (!proveedor) {
+      var cand = lines.find(function(l){ return /[a-zA-Z]{4,}/.test(l) && !/factura|cotizaci[oó]n|invoice|^nit/i.test(l); });
+      if (cand) proveedor = cand.slice(0,80);
+    }
+
+    var valor=0;
+    var mTotal = joined.match(/total[^\d]{0,15}([\d.,]+)/i);
+    if (mTotal) valor = parseMoneyCO(mTotal[1]);
+    if (!valor) {
+      var allMoney = joined.match(/\$ ?[\d.,]+/g) || [];
+      var nums = allMoney.map(function(s){ return parseMoneyCO(s); });
+      if (nums.length) valor = Math.max.apply(null, nums);
+    }
+
+    var cantidad=1;
+    var mCant = joined.match(/cantidad[^\d]{0,10}(\d+)/i);
+    if (mCant) cantidad = parseInt(mCant[1],10) || 1;
+
+    var marca = (joined.match(/marca\s*[:\-]?\s*([^\n]+)/i)||[])[1] || '';
+    var modelo = (joined.match(/modelo\s*[:\-]?\s*([^\n]+)/i)||[])[1] || '';
+    var serial = (joined.match(/serial\s*[:\-]?\s*([^\n]+)/i)||[])[1] || '';
+
+    return {
+      proveedor: proveedor,
+      fecha: fecha,
+      valor: valor,
+      cantidad: cantidad,
+      marca: marca.trim().slice(0,60),
+      modelo: modelo.trim().slice(0,60),
+      serial: serial.trim().slice(0,60)
+    };
+  }
+
+  var facturaModal=document.getElementById('facturaModal');
+  var facturaStatus=document.getElementById('facturaStatus');
+  var facturaPreview=document.getElementById('facturaPreview');
+  var facturaForm=document.getElementById('facturaForm');
+  var facturaGuardarBtn=document.getElementById('facturaGuardar');
+  var facturaRawText=document.getElementById('facturaRawText');
+
+  function abrirModalFactura(){
+    facturaModal.style.display='flex';
+    facturaStatus.textContent='Selecciona o toma una foto de la factura/cotización.';
+    facturaPreview.style.display='none';
+    facturaForm.style.display='none';
+    facturaGuardarBtn.style.display='none';
+    document.getElementById('fotoFacturaInput').value='';
+    document.getElementById('fotoFacturaInput').click();
+  }
+  function cerrarModalFactura(){ facturaModal.style.display='none'; }
+  document.getElementById('addFoto').addEventListener('click', abrirModalFactura);
+  document.getElementById('facturaCancel').addEventListener('click', cerrarModalFactura);
+  facturaModal.addEventListener('click', function(e){ if(e.target===facturaModal) cerrarModalFactura(); });
+
+  function llenarCategoriaSelect(sel, val){
+    sel.innerHTML='';
+    var optBlank=document.createElement('option'); optBlank.value=''; optBlank.textContent='— elegir —'; sel.appendChild(optBlank);
+    allCats().forEach(function(c){ var o=document.createElement('option'); o.value=c.key; o.textContent=c.icon+' '+c.key; sel.appendChild(o); });
+    sel.value = val || '';
+  }
+
+  document.getElementById('fotoFacturaInput').addEventListener('change', function(e){
+    var file = e.target.files && e.target.files[0];
+    if (!file) { cerrarModalFactura(); return; }
+
+    var reader = new FileReader();
+    reader.onload = function(ev){ facturaPreview.src = ev.target.result; facturaPreview.style.display='block'; };
+    reader.readAsDataURL(file);
+
+    facturaStatus.textContent = '🔎 Leyendo la foto (OCR)… esto puede tardar unos segundos.';
+
+    if (!window.Tesseract) {
+      facturaStatus.textContent = 'No se pudo cargar el lector de texto (sin conexión a internet). Completa los datos manualmente.';
+      mostrarFormularioFactura({}, '');
+      return;
+    }
+
+    Tesseract.recognize(file, 'spa')
+      .then(function(result){
+        var text = (result && result.data && result.data.text) || '';
+        var campos = parseFactura(text);
+        facturaStatus.textContent = '✅ Listo. Revisa y corrige los datos antes de guardar.';
+        mostrarFormularioFactura(campos, text);
+      })
+      .catch(function(err){
+        facturaStatus.textContent = 'No se pudo leer el texto de la foto automáticamente. Completa los datos manualmente.';
+        mostrarFormularioFactura({}, '');
+      });
+  });
+
+  function mostrarFormularioFactura(campos, rawText){
+    llenarCategoriaSelect(document.getElementById('fCategoria'), campos.categoria);
+    document.getElementById('fProveedor').value = campos.proveedor || '';
+    document.getElementById('fMarca').value = campos.marca || '';
+    document.getElementById('fModelo').value = campos.modelo || '';
+    document.getElementById('fSerial').value = campos.serial || '';
+    document.getElementById('fFecha').value = campos.fecha || '';
+    document.getElementById('fCantidad').value = campos.cantidad || 1;
+    document.getElementById('fValor').value = campos.valor || 0;
+    facturaRawText.textContent = rawText || '(sin texto detectado)';
+    facturaForm.style.display='block';
+    facturaGuardarBtn.style.display='inline-flex';
+  }
+
+  facturaGuardarBtn.addEventListener('click', function(){
+    var rec = {
+      id: newId(),
+      categoria: document.getElementById('fCategoria').value,
+      marca: document.getElementById('fMarca').value.trim(),
+      modelo: document.getElementById('fModelo').value.trim(),
+      serial: document.getElementById('fSerial').value.trim(),
+      proveedor: document.getElementById('fProveedor').value.trim(),
+      fecha: document.getElementById('fFecha').value.trim(),
+      cantidad: num(document.getElementById('fCantidad').value) || 1,
+      valor: num(document.getElementById('fValor').value) || 0,
+      estado: 'En proceso'
+    };
+    data.push(rec);
+    save(); render();
+    cerrarModalFactura();
+    toast('✅ Compra registrada desde la foto. Revisa la fila y ajusta si hace falta.');
+  });
 
   /* ---- arranque ---- */
   data=load(); render();
