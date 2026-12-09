@@ -201,7 +201,6 @@
       <div id="impBody"></div>
       <div class="mbtns">
         <button class="btn" id="impCancel">Cancelar</button>
-        <button class="btn warnb" id="impReplace">Reemplazar todo el registro</button>
         <button class="btn primary" id="impMerge">＋ Agregar al registro</button>
       </div>
     </div>
@@ -624,53 +623,62 @@ async function parseImportFiles(files){
   }
   return res;
 }
-function sigOf(r){ return [r.fecha,normTxt(r.sistema),normTxt(r.tipo),normTxt(r.estado),normTxt(r.medio)].join('|'); }
-function computeNew(recs){
-  const have={}; data.forEach(r=>{ const s=sigOf(r); have[s]=(have[s]||0)+1; });
-  const out=[];
-  recs.forEach(r=>{ const s=sigOf(r); if(have[s]>0) have[s]--; else out.push(r); });
-  return out;
+/* Un respaldo se considera "ya registrado" si coincide fecha + sistema + estado
+   (sin importar mayúsculas, tildes ni espacios). Si el archivo trae varios respaldos
+   iguales el mismo día, solo se suman los que excedan a los ya registrados. */
+function sigOf(r){ return [String(r.fecha||'').slice(0,10),normTxt(r.sistema),normTxt(r.estado)].join('|'); }
+function splitNuevos(recs,base){
+  const have={}; base.forEach(r=>{ const s=sigOf(r); have[s]=(have[s]||0)+1; });
+  const nuevos=[], existentes=[];
+  recs.forEach(r=>{ const s=sigOf(r); if(have[s]>0){ have[s]--; existentes.push(r); } else nuevos.push(r); });
+  return {nuevos,existentes};
+}
+// Trae la versión más reciente guardada en línea para comparar contra ella y no pisar cambios de otros usuarios.
+async function refreshFromCloud(){
+  if(!window.storage||!cloudReady) return;
+  try{ const val=readCloud(await window.storage.get(FKEY)); if(Array.isArray(val)&&val.length){ data=normalizeRecs(val); localSave(); } }catch(e){}
 }
 let _pendingImport=null;
 function closeImport(){ document.getElementById('impModal').classList.remove('show'); _pendingImport=null; }
-function showImport(res){
+async function showImport(res){
+  await refreshFromCloud();
   const body=document.getElementById('impBody');
-  const nuevos=computeNew(res.recs);
-  const fechas=res.recs.map(r=>r.fecha).sort();
-  const cc={ok:0,warn:0,bad:0}; res.recs.forEach(r=>cc[estadoCat(r.estado)]++);
+  const {nuevos,existentes}=splitNuevos(res.recs,data);
+  const fechas=nuevos.map(r=>r.fecha).sort();
+  const cc={ok:0,warn:0,bad:0}; nuevos.forEach(r=>cc[estadoCat(r.estado)]++);
   const existingDays=new Set(data.map(r=>r.fecha));
   const diasNuevos=new Set(nuevos.map(r=>r.fecha).filter(f=>!existingDays.has(f))).size;
-  _pendingImport={res,nuevos};
+  _pendingImport={res};
+  const lista=nuevos.slice().sort((x,y)=>x.fecha.localeCompare(y.fecha));
   body.innerHTML=
     `<p class="mnote">${res.sheets.map(esc).join('<br>')||'—'}</p>`+
     (res.warnings.length?`<p class="mnote" style="color:#a02335">${res.warnings.map(esc).join('<br>')}</p>`:'')+
     `<div class="msum">
-      <div><b>${res.recs.length}</b>respaldos leídos</div>
-      <div><b>${nuevos.length}</b>nuevos (sin duplicar)</div>
-      <div><b>${res.recs.length-nuevos.length}</b>ya estaban registrados</div>
-      <div><b style="color:#0d7a3f">${cc.ok}</b>exitosos</div>
-      <div><b style="color:#b06a00">${cc.warn}</b>con errores / omitidos</div>
-      <div><b style="color:#c0392b">${cc.bad}</b>fallidos</div>
+      <div><b>${res.recs.length}</b>respaldos en el archivo</div>
+      <div><b>${existentes.length}</b>ya estaban registrados (no se tocan)</div>
+      <div><b style="color:#0d7a3f">${nuevos.length}</b>nuevos que se agregarán</div>
     </div>`+
-    (fechas.length?`<p class="mnote">Fechas del archivo: <b>${fmtFechaLarga(fechas[0])}</b> a <b>${fmtFechaLarga(fechas[fechas.length-1])}</b>. Llena <b>${diasNuevos}</b> día(s) que hoy aparecen sin registro.</p>`:'')+
+    (nuevos.length
+      ? `<p class="mnote">De los nuevos: <b style="color:#0d7a3f">${cc.ok}</b> exitosos, <b style="color:#b06a00">${cc.warn}</b> con errores u omitidos y <b style="color:#c0392b">${cc.bad}</b> fallidos, entre el <b>${fmtFechaLarga(fechas[0])}</b> y el <b>${fmtFechaLarga(fechas[fechas.length-1])}</b>. Llenan <b>${diasNuevos}</b> día(s) que hoy aparecen sin registro.</p>
+         <details class="mnote"><summary style="cursor:pointer">Ver los ${nuevos.length} registros nuevos</summary>
+         <div style="max-height:180px;overflow:auto;margin-top:6px;font-size:12px">${lista.slice(0,300).map(r=>`${esc(r.fecha)} · ${esc(r.sistema)} · <span class="estado-b ${estadoClass(r.estado)}">${esc(r.estado)}</span>`).join('<br>')}${lista.length>300?'<br>…':''}</div></details>`
+      : `<p class="mnote" style="color:#0d7a3f"><b>✓ Todos los respaldos de este archivo ya están en el sistema.</b> No hay nada nuevo que agregar.</p>`)+
     (res.skipped?`<p class="mnote">${res.skipped} fila(s) sin fecha válida se omitieron.</p>`:'')+
-    `<p class="mnote"><b>Agregar</b> suma solo los respaldos nuevos al registro actual. <b>Reemplazar</b> borra el registro actual y deja solo lo importado.</p>`;
-  document.getElementById('impMerge').disabled=!nuevos.length;
-  document.getElementById('impReplace').disabled=!res.recs.length;
+    `<p class="mnote">Los ${data.length} registros que ya tiene el sistema se conservan tal como están; solo se suman los nuevos.</p>`;
+  const btn=document.getElementById('impMerge');
+  btn.disabled=!nuevos.length; btn.textContent=nuevos.length?('＋ Agregar '+nuevos.length+' nuevo'+(nuevos.length===1?'':'s')):'Nada que agregar';
   document.getElementById('impModal').classList.add('show');
 }
-function applyImport(mode){
+async function applyImport(){
   if(!_pendingImport) return;
-  const {res,nuevos}=_pendingImport;
-  if(mode==='replace'){
-    if(!confirm('Se borrarán los '+data.length+' registros actuales y quedarán solo los '+res.recs.length+' importados. ¿Continuar?')) return;
-    data=res.recs.map((r,i)=>({id:i+1,fecha:r.fecha,sistema:r.sistema,tipo:r.tipo,estado:r.estado,medio:r.medio,responsable:r.responsable}));
-  } else {
-    let id=nextId(); nuevos.sort((a,b)=>a.fecha.localeCompare(b.fecha)).forEach(r=>data.push({id:id++,fecha:r.fecha,sistema:r.sistema,tipo:r.tipo,estado:r.estado,medio:r.medio,responsable:r.responsable}));
-  }
-  const n= mode==='replace'? res.recs.length : nuevos.length;
-  closeImport(); save(); _monthFilter=null; renderAll();
-  toast(mode==='replace'?('Registro reemplazado: '+n+' respaldos'):(n+' respaldos nuevos agregados'));
+  const {res}=_pendingImport;
+  const btn=document.getElementById('impMerge'); btn.disabled=true;
+  await refreshFromCloud(); // vuelve a comparar justo antes de guardar
+  const {nuevos}=splitNuevos(res.recs,data);
+  let id=nextId();
+  nuevos.sort((a,b)=>a.fecha.localeCompare(b.fecha)).forEach(r=>data.push({id:id++,fecha:r.fecha,sistema:r.sistema,tipo:r.tipo,estado:r.estado,medio:r.medio,responsable:r.responsable}));
+  closeImport(); if(nuevos.length) save(); _monthFilter=null; renderAll();
+  toast(nuevos.length?(nuevos.length+' respaldo(s) nuevo(s) agregado(s). Los existentes no se modificaron.'):'No había respaldos nuevos');
 }
 document.getElementById('importBtn').addEventListener('click',()=>document.getElementById('importFile').click());
 document.getElementById('importFile').addEventListener('change',async e=>{
@@ -681,8 +689,7 @@ document.getElementById('importFile').addEventListener('change',async e=>{
   showImport(res);
 });
 document.getElementById('impCancel').addEventListener('click',closeImport);
-document.getElementById('impMerge').addEventListener('click',()=>applyImport('merge'));
-document.getElementById('impReplace').addEventListener('click',()=>applyImport('replace'));
+document.getElementById('impMerge').addEventListener('click',applyImport);
 document.getElementById('impModal').addEventListener('click',e=>{ if(e.target.id==='impModal') closeImport(); });
 
 /* ================= Exportar Excel (incluye calendario y días sin registro) ================= */

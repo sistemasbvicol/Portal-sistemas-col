@@ -418,58 +418,169 @@
   }); }
 
   /* ---- foto de factura (OCR) ---- */
+  // Convierte "1.234.567,89", "1,234,567.89", "$ 309.900" o "309900" a número.
   function parseMoneyCO(s){
-    var n=parseFloat(String(s).replace(/\./g,'').replace(/,/g,'.').replace(/[^\d.]/g,''));
+    var t=String(s||'').replace(/[^\d.,]/g,'');
+    if(!t) return 0;
+    var lastSep=Math.max(t.lastIndexOf('.'),t.lastIndexOf(','));
+    var dec='';
+    if(lastSep>=0 && t.length-lastSep-1===2){ dec=t.slice(lastSep+1); t=t.slice(0,lastSep); }
+    t=t.replace(/[.,]/g,'');
+    var n=parseFloat(t+(dec?'.'+dec:''));
     return isNaN(n)?0:n;
+  }
+  var MONEY_RE=/\$?\s?\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\$\s?\d{4,}/g;
+  function montosEn(s){ return (String(s).match(MONEY_RE)||[]).map(parseMoneyCO).filter(function(n){ return n>=1000; }); }
+  var MESES={ene:1,feb:2,mar:3,abr:4,may:5,jun:6,jul:7,ago:8,sep:9,set:9,oct:10,nov:11,dic:12,jan:1,apr:4,aug:8,dec:12};
+  function pad2(n){ return String(n).padStart(2,'0'); }
+  function fechaValida(y,m,d){
+    y=+y; m=+m; d=+d; if(y<100) y+=2000;
+    if(y<2000||y>2100||m<1||m>12||d<1||d>31) return '';
+    var dt=new Date(y,m-1,d); if(dt.getMonth()!==m-1) return '';
+    return y+'-'+pad2(m)+'-'+pad2(d);
+  }
+  function fechaEn(s){
+    var t=quitarTildes(String(s).toLowerCase()), m;
+    if((m=t.match(/(20\d{2})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/))) { var r=fechaValida(m[1],m[2],m[3]); if(r) return r; }
+    if((m=t.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.]((?:20)?\d{2})(?!\d)/))) {
+      var a=+m[1], b=+m[2]; // formato colombiano: día/mes/año
+      var r2=(a<=12&&b>12)?fechaValida(m[3],a,b):fechaValida(m[3],b,a); if(r2) return r2;
+    }
+    if((m=t.match(/(\d{1,2})\s*(?:de\s+)?([a-z]{3})[a-z]*\.?\s*(?:de\s+|del\s+|,\s*)?(20\d{2})/)) && MESES[m[2]]) return fechaValida(m[3],MESES[m[2]],m[1]);
+    if((m=t.match(/([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(?:de\s+)?(20\d{2})/)) && MESES[m[1]]) return fechaValida(m[3],MESES[m[1]],m[2]);
+    return '';
+  }
+  function quitarTildes(s){ return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+  // Busca "Etiqueta: valor" en la misma línea o, si está vacía, en la línea siguiente.
+  function valorDeEtiqueta(lines, re){
+    for(var i=0;i<lines.length;i++){
+      var m=quitarTildes(lines[i]).match(re);
+      if(m){
+        var resto=lines[i].slice(m.index+m[0].length).replace(/^[\s:;.\-#=|]+/,'').trim();
+        if(resto.length>=2) return resto;
+        if(lines[i+1]) return lines[i+1].trim();
+      }
+    }
+    return '';
+  }
+  var MARCAS=['Lenovo','HP','Hewlett Packard','Dell','Asus','Acer','Apple','Samsung','LG','Epson','Canon','Brother','Xerox','Kyocera','Ricoh','Lexmark','Cisco','Ubiquiti','UniFi','TP-Link','Mikrotik','Fortinet','Huawei','Xiaomi','Motorola','Logitech','Microsoft','Kingston','Western Digital','Seagate','Hikvision','Dahua','AOC','ViewSonic','BenQ','Janus','Genius','Intel','AMD','Synology','Zebra','Honeywell','APC','Forza','Grandstream','Yealink','Panasonic','Alcatel','Polycom','Jabra','Poly','Sony','Toshiba','Kaspersky','ESET','Adobe','Google','Aruba','Ruckus','Netgear','D-Link','Siigo','Hyundai','Compumax','Janus','Redragon','Targus','Belkin','Anker','Ugreen'];
+  var CAT_PALABRAS=[
+    {re:/port[aá]til|laptop|notebook|computador|desktop|todo en uno|all in one|\bpc\b|workstation|thinkpad|ideapad|latitude|vostro|elitebook|probook|macbook|thinkcentre|optiplex/i, key:'Equipo de cómputo'},
+    {re:/impresora|multifuncional|t[oó]ner|cartucho|plotter|esc[aá]ner|scanner|ecotank|laserjet|deskjet/i, key:'Impresora'},
+    {re:/licencia|software|office ?365|microsoft 365|antivirus|suscripci[oó]n|windows (?:10|11) pro|renovaci[oó]n/i, key:'Software o licencias'},
+    {re:/switch|router|access point|punto de acceso|firewall|unifi|cable utp|patch ?cord|rack de red|fibra|wifi|mikrotik|fortigate/i, key:'Equipo de red'},
+    {re:/servidor|server|poweredge|proliant|\bnas\b|almacenamiento en red/i, key:'Servidores'},
+    {re:/tel[eé]fono|celular|smartphone|iphone|galaxy|diadema|planta telef|\bip phone\b|yealink|grandstream/i, key:'Teléfonos'},
+    {re:/monitor|pantalla|display/i, key:'Monitores'}
+  ];
+  function adivinarCategoria(text){
+    var custom=allCats().slice(CATS.length);
+    for(var i=0;i<custom.length;i++){ if(new RegExp(custom[i].key.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i').test(text)) return custom[i].key; }
+    for(var j=0;j<CAT_PALABRAS.length;j++){ if(CAT_PALABRAS[j].re.test(text) && allCats().some(function(c){return c.key===CAT_PALABRAS[j].key;})) return CAT_PALABRAS[j].key; }
+    return '';
   }
   function parseFactura(text){
     var joined = text || '';
-    var lines = joined.split(/\r?\n/).map(function(l){return l.trim();}).filter(Boolean);
+    var lines = joined.split(/\r?\n/).map(function(l){return l.replace(/\s+/g,' ').trim();}).filter(function(l){ return l.length>1; });
+    var sinT = quitarTildes(joined);
 
+    // Fecha: primero la que tiene etiqueta "Fecha", luego cualquier fecha válida del documento.
     var fecha='';
-    var mIso = joined.match(/(\d{4}-\d{2}-\d{2})/);
-    var mDmy = joined.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
-    if (mIso) { fecha = mIso[1]; }
-    else if (mDmy) {
-      var d=mDmy[1].padStart(2,'0'), mo=mDmy[2].padStart(2,'0'), y=mDmy[3];
-      if (y.length===2) y='20'+y;
-      fecha = y+'-'+mo+'-'+d;
-    }
+    var lf=valorDeEtiqueta(lines,/fecha(?: de)?(?: factura| expedici[oó]n| emisi[oó]n| elaboraci[oó]n| generaci[oó]n| cotizaci[oó]n| compra)?/i);
+    if(lf) fecha=fechaEn(lf);
+    if(!fecha){ for(var i=0;i<lines.length&&!fecha;i++){ if(!/vence|vencimiento|validez/i.test(lines[i])) fecha=fechaEn(lines[i]); } }
 
-    var proveedor='';
-    var mProv = joined.match(/(?:proveedor|raz[oó]n social|empresa|se[nñ]or(?:es)?)\s*[:\-]?\s*([^\n]+)/i);
-    if (mProv && mProv[1]) proveedor = mProv[1].trim().slice(0,80);
-    if (!proveedor) {
-      var cand = lines.find(function(l){ return /[a-zA-Z]{4,}/.test(l) && !/factura|cotizaci[oó]n|invoice|^nit/i.test(l); });
-      if (cand) proveedor = cand.slice(0,80);
-    }
+    // NIT del proveedor (se ignora el de Barron Vieyra, que es el cliente)
+    var nit='';
+    lines.forEach(function(l){ var m=quitarTildes(l).match(/n\.?\s?i\.?\s?t\.?\s*[:.#]?\s*([\d][\d.\s]{5,}[\-\s]?\d?)/i); if(m&&!nit&&!/barron|vieyra/i.test(l)) nit=m[1].replace(/\s/g,''); });
 
-    var valor=0;
-    var mTotal = joined.match(/total[^\d]{0,15}([\d.,]+)/i);
-    if (mTotal) valor = parseMoneyCO(mTotal[1]);
-    if (!valor) {
-      var allMoney = joined.match(/\$ ?[\d.,]+/g) || [];
-      var nums = allMoney.map(function(s){ return parseMoneyCO(s); });
-      if (nums.length) valor = Math.max.apply(null, nums);
-    }
+    // Proveedor: etiqueta explícita > línea con razón social (S.A.S, LTDA…) > línea sobre el NIT > primera línea con texto.
+    var esCliente=function(l){ return /barron|vieyra/i.test(l); };
+    var esEncabezado=function(l){ return /factura|cotizaci|invoice|p[aá]gina|fecha|se[nñ]or|cliente|direcci|tel[eé]fono|correo|email|resoluci|^nit|r[eé]gimen|original|copia/i.test(l); };
+    var proveedor=valorDeEtiqueta(lines,/(?:proveedor|raz[oó]n social|vendedor|emisor|empresa)\b/i);
+    if(proveedor && esCliente(proveedor)) proveedor='';
+    if(!proveedor){ var soc=lines.find(function(l){ return /\b(s\.?\s?a\.?\s?s\.?|ltda\.?|s\.\s?a\.|e\.\s?u\.|sas|s\.?\s?en\s?c\.?)\b/i.test(l) && !esCliente(l) && /[a-z]{3,}/i.test(l); }); if(soc) proveedor=soc.replace(/\bn\.?\s?i\.?\s?t\.?.*$/i,'').trim(); }
+    if(!proveedor){ for(var k=1;k<lines.length;k++){ if(/\bn\.?\s?i\.?\s?t\b/i.test(lines[k]) && !esCliente(lines[k-1]) && /[a-z]{3,}/i.test(lines[k-1])){ proveedor=lines[k-1]; break; } } }
+    if(!proveedor){ var cand=lines.find(function(l){ return (l.match(/[A-Za-zÁÉÍÓÚÑáéíóúñ]{3,}/g)||[]).length>=2 && !esEncabezado(l) && !esCliente(l); }); if(cand) proveedor=cand; }
+    proveedor=(proveedor||'').replace(/[|_~«»"“”]/g,'').trim().slice(0,70);
+    if(nit && proveedor.indexOf(nit)<0) proveedor=(proveedor?proveedor+' — ':'')+'NIT '+nit;
 
+    // Cantidad
     var cantidad=1;
-    var mCant = joined.match(/cantidad[^\d]{0,10}(\d+)/i);
-    if (mCant) cantidad = parseInt(mCant[1],10) || 1;
+    var mc=sinT.match(/\bcant(?:idad)?\.?\s*[:\-]?\s*(\d{1,4})(?![\d.,])/i);
+    if(mc) cantidad=parseInt(mc[1],10)||1;
 
-    var marca = (joined.match(/marca\s*[:\-]?\s*([^\n]+)/i)||[])[1] || '';
-    var modelo = (joined.match(/modelo\s*[:\-]?\s*([^\n]+)/i)||[])[1] || '';
-    var serial = (joined.match(/serial\s*[:\-]?\s*([^\n]+)/i)||[])[1] || '';
+    // Valor unitario: etiqueta de precio unitario; si no hay, el total dividido por la cantidad.
+    var valor=0;
+    var lu=valorDeEtiqueta(lines,/(?:valor|precio|vr\.?|v\/r|vlr\.?)\s*unit(?:ario)?\.?/i);
+    if(lu){ var mu=montosEn(lu); if(mu.length) valor=mu[0]; }
+    if(!valor){
+      var tot=[];
+      lines.forEach(function(l,ix){ if(/total\s*(?:a\s*pagar|factura|neto|general)?|neto a pagar|valor total|gran total/i.test(quitarTildes(l)) && !/sub\s?-?total|iva|impuesto|retenci/i.test(quitarTildes(l))){ tot=tot.concat(montosEn(l)); if(!montosEn(l).length&&lines[ix+1]) tot=tot.concat(montosEn(lines[ix+1])); } });
+      if(!tot.length){ lines.forEach(function(l){ if(/subtotal|precio|valor/i.test(l)) tot=tot.concat(montosEn(l)); }); }
+      if(!tot.length) tot=montosEn(joined);
+      if(tot.length){ var t=Math.max.apply(null,tot); valor= cantidad>1? Math.round(t/cantidad) : t; }
+    }
+
+    // Marca, modelo y serial
+    var marca=valorDeEtiqueta(lines,/\bmarca\b/i);
+    if(!marca){ for(var b=0;b<MARCAS.length;b++){ if(new RegExp('\\b'+MARCAS[b].replace(/[-]/g,'\\-')+'\\b','i').test(joined)){ marca=MARCAS[b]; break; } } }
+    var modelo=valorDeEtiqueta(lines,/\b(?:modelo|model|referencia|ref\.|part ?number|p\/n|sku|c[oó]digo)\b/i);
+    var serial=valorDeEtiqueta(lines,/\b(?:serial|s\/n|n[uú]mero de serie|no\.? de serie|serie)\b/i);
+    var corta=function(s,n){ return String(s||'').split(/\s{2,}|\|/)[0].trim().slice(0,n); };
 
     return {
+      categoria: adivinarCategoria(joined),
       proveedor: proveedor,
       fecha: fecha,
       valor: valor,
       cantidad: cantidad,
-      marca: marca.trim().slice(0,60),
-      modelo: modelo.trim().slice(0,60),
-      serial: serial.trim().slice(0,60)
+      marca: corta(marca,40),
+      modelo: corta(modelo,60),
+      serial: corta(serial,60).split(' ')[0]
     };
+  }
+
+  /* Prepara la foto: respeta la orientación del celular, la reduce, la pasa a grises y sube el contraste. */
+  function cargarImagen(file){
+    return new Promise(function(ok,ko){ var url=URL.createObjectURL(file); var img=new Image(); img.onload=function(){ ok(img); }; img.onerror=ko; img.src=url; });
+  }
+  function prepararCanvas(img, maxLado, giro){
+    var w=img.naturalWidth, h=img.naturalHeight, esc=Math.min(1, maxLado/Math.max(w,h));
+    var sw=Math.round(w*esc), sh=Math.round(h*esc), lado=(giro%180!==0);
+    var c=document.createElement('canvas'); c.width=lado?sh:sw; c.height=lado?sw:sh;
+    var ctx=c.getContext('2d'); ctx.translate(c.width/2,c.height/2); ctx.rotate(giro*Math.PI/180); ctx.drawImage(img,-sw/2,-sh/2,sw,sh);
+    var id=ctx.getImageData(0,0,c.width,c.height), d=id.data, hist=new Array(256).fill(0), n=d.length/4;
+    for(var i=0;i<d.length;i+=4){ var g=Math.round(0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]); d[i]=g; hist[g]++; }
+    var lo=0, hi=255, acc=0; for(lo=0;lo<255;lo++){ acc+=hist[lo]; if(acc>n*0.02) break; } acc=0; for(hi=255;hi>0;hi--){ acc+=hist[hi]; if(acc>n*0.02) break; }
+    var rango=Math.max(1,hi-lo);
+    for(var j=0;j<d.length;j+=4){ var v=Math.max(0,Math.min(255,(d[j]-lo)*255/rango)); d[j]=d[j+1]=d[j+2]=v; }
+    ctx.setTransform(1,0,0,1,0,0); ctx.putImageData(id,0,0);
+    return c;
+  }
+  var _ocrWorker=null;
+  function obtenerWorker(){ if(!_ocrWorker) _ocrWorker=Tesseract.createWorker('spa'); return _ocrWorker; }
+  function puntaje(data){
+    var words=(data&&data.words)||[];
+    var buenas=words.filter(function(w){ return w.confidence>=70 && /[A-Za-zÁÉÍÓÚÑáéíóúñ]{3,}/.test(w.text); }).length;
+    return (data?data.confidence:0) + buenas*0.5;
+  }
+  // Prueba la foto derecha y girada; se queda con la orientación que mejor se lee y la lee en alta resolución.
+  async function leerFoto(file, aviso){
+    var img=await cargarImagen(file);
+    var worker=await obtenerWorker();
+    var mejor={giro:0,p:-1,conf:0};
+    var giros=[0,90,270,180];
+    for(var i=0;i<giros.length;i++){
+      aviso('🔎 Detectando la orientación de la foto… ('+(i+1)+'/4)');
+      var r=await worker.recognize(prepararCanvas(img,1100,giros[i]));
+      var p=puntaje(r.data);
+      if(p>mejor.p) mejor={giro:giros[i],p:p,conf:r.data.confidence};
+      if(i===0 && r.data.confidence>=75) break; // la foto ya está derecha
+    }
+    aviso('📄 Leyendo el texto'+(mejor.giro?' (foto girada '+mejor.giro+'°)':'')+'…');
+    var fin=await worker.recognize(prepararCanvas(img,2400,mejor.giro));
+    return {text:fin.data.text||'', confidence:Math.round(fin.data.confidence||0), giro:mejor.giro};
   }
 
   var facturaModal=document.getElementById('facturaModal');
@@ -516,12 +627,14 @@
       return;
     }
 
-    Tesseract.recognize(file, 'spa')
-      .then(function(result){
-        var text = (result && result.data && result.data.text) || '';
-        var campos = parseFactura(text);
-        facturaStatus.textContent = '✅ Listo. Revisa y corrige los datos antes de guardar.';
-        mostrarFormularioFactura(campos, text);
+    leerFoto(file, function(msg){ facturaStatus.textContent=msg; })
+      .then(function(res){
+        var campos = parseFactura(res.text);
+        var hallados = ['proveedor','fecha','valor','marca','modelo','serial','categoria'].filter(function(k){ return campos[k]; }).length;
+        facturaStatus.textContent = res.confidence<55
+          ? '⚠️ La foto se leyó con baja calidad ('+res.confidence+'%). Revisa los datos; si salen mal, toma la foto derecha, de cerca y con buena luz.'
+          : '✅ Listo: se detectaron '+hallados+' dato(s). Revisa y corrige antes de guardar.';
+        mostrarFormularioFactura(campos, res.text);
       })
       .catch(function(err){
         facturaStatus.textContent = 'No se pudo leer el texto de la foto automáticamente. Completa los datos manualmente.';
