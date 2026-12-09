@@ -130,51 +130,50 @@
   <div class="toast" id="toast"></div>
 
   <div id="facturaModal" style="display:none; position:fixed; inset:0; background:rgba(10,30,20,0.55); z-index:9998; align-items:center; justify-content:center; padding:20px;">
-    <div style="background:#fff; border-radius:14px; max-width:560px; width:100%; max-height:88vh; overflow:auto; padding:20px 22px;">
-      <h3 style="margin:0 0 4px; font-family:'Oswald',sans-serif; color:#0d3d24; font-size:18px;">📷 Registrar compra desde foto</h3>
-      <p id="facturaStatus" style="margin:4px 0 14px; font-size:13px; color:#6b7680;">Selecciona o toma una foto de la factura/cotización.</p>
+    <div style="background:#fff; border-radius:14px; max-width:920px; width:100%; max-height:92vh; overflow:auto; padding:20px 22px;">
+      <h3 style="margin:0 0 4px; font-family:'Oswald',sans-serif; color:#0d3d24; font-size:18px;">📷 Registrar compra(s) desde foto</h3>
+      <p id="facturaStatus" style="margin:4px 0 14px; font-size:13px; color:#6b7680;">Selecciona o toma una foto de la factura, cotización o requisición.</p>
 
-      <img id="facturaPreview" style="max-width:100%; max-height:180px; border-radius:8px; border:1px solid #e0e5e2; display:none; margin-bottom:12px;">
+      <img id="facturaPreview" style="max-width:100%; max-height:160px; border-radius:8px; border:1px solid #e0e5e2; display:none; margin-bottom:12px;">
 
       <div id="facturaForm" style="display:none;">
         <div style="background:#eef7f1; border:1px solid #d6ebdf; color:#2c5b43; border-radius:10px; padding:10px 14px; font-size:12.5px; margin-bottom:14px;">
-          Revisa los datos leídos de la foto y corrígelos si algo quedó mal. Nada se guarda hasta que hagas clic en "Guardar compra".
+          Revisa cada producto detectado y corrígelo si algo quedó mal. Puedes tomar otra foto para agregar más productos (de la misma requisición u otra). Nada se guarda hasta que hagas clic en "Guardar".
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px 14px;">
-          <label style="font-size:12px; color:#6b7680;">Categoría
-            <select id="fCategoria" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;"></select>
-          </label>
-          <label style="font-size:12px; color:#6b7680;">Proveedor
-            <input id="fProveedor" type="text" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;">
-          </label>
-          <label style="font-size:12px; color:#6b7680;">Marca
-            <input id="fMarca" type="text" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;">
-          </label>
-          <label style="font-size:12px; color:#6b7680;">Modelo
-            <input id="fModelo" type="text" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;">
-          </label>
-          <label style="font-size:12px; color:#6b7680;">Serial
-            <input id="fSerial" type="text" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;">
-          </label>
-          <label style="font-size:12px; color:#6b7680;">Fecha
-            <input id="fFecha" type="text" placeholder="AAAA-MM-DD" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;">
-          </label>
-          <label style="font-size:12px; color:#6b7680;">Cantidad
-            <input id="fCantidad" type="text" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;">
-          </label>
-          <label style="font-size:12px; color:#6b7680;">Valor unitario (COP)
-            <input id="fValor" type="text" style="width:100%; padding:8px; border-radius:7px; border:1px solid #e0e5e2; margin-top:3px;">
-          </label>
+
+        <div class="table-scroll" style="margin-bottom:10px;">
+          <table style="min-width:900px;">
+            <thead>
+              <tr>
+                <th style="min-width:150px;">Categoría</th>
+                <th style="min-width:110px;">Marca</th>
+                <th style="min-width:160px;">Modelo / Descripción</th>
+                <th style="min-width:110px;">Serial</th>
+                <th style="min-width:130px;">Proveedor</th>
+                <th style="min-width:110px;">Fecha</th>
+                <th style="min-width:70px;">Cant.</th>
+                <th style="min-width:110px;">Valor unitario</th>
+                <th style="width:36px;"></th>
+              </tr>
+            </thead>
+            <tbody id="facturaTbody"></tbody>
+          </table>
         </div>
+
+        <button class="btn" id="facturaAgregarFila" type="button" style="font-size:12px; padding:6px 10px;">＋ Agregar fila vacía</button>
+
         <details style="margin-top:14px;">
-          <summary style="font-size:12px; color:#6b7680; cursor:pointer;">Ver texto completo leído de la foto (por si algún dato no se detectó)</summary>
+          <summary style="font-size:12px; color:#6b7680; cursor:pointer;">Ver texto completo leído de la(s) foto(s) (por si algún dato no se detectó)</summary>
           <pre id="facturaRawText" style="white-space:pre-wrap; font-size:11.5px; color:#444; background:#f4f7f5; border-radius:8px; padding:10px; margin-top:8px; max-height:160px; overflow:auto;"></pre>
         </details>
       </div>
 
-      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
-        <button class="btn" id="facturaCancel">Cancelar</button>
-        <button class="btn primary" id="facturaGuardar" style="display:none;">Guardar compra</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:18px; flex-wrap:wrap;">
+        <button class="btn" id="facturaOtraFoto" style="display:none;">📷 Tomar/agregar otra foto</button>
+        <div style="display:flex; gap:10px; margin-left:auto;">
+          <button class="btn" id="facturaCancel">Cancelar</button>
+          <button class="btn primary" id="facturaGuardar" style="display:none;">Guardar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -541,6 +540,106 @@
     };
   }
 
+  /* ---- Requisición de compras (plantilla con tabla de varios productos) ----
+     Esta plantilla trae un encabezado con "PERSONA QUE SOLICITA" (el solicitante,
+     NUNCA el proveedor) y una tabla con una fila por producto, donde la PRIMERA
+     columna de la tabla es el proveedor real. Para no confundir ambos nombres,
+     este parser reconstruye la tabla por coordenadas (x,y de cada palabra) en vez
+     de adivinar por líneas de texto sueltas. */
+  function esRequisicion(text){
+    var t=quitarTildes(String(text||'')).toUpperCase();
+    if(t.indexOf('REQUISICION DE COMPRA')>=0) return true;
+    return t.indexOf('PROVEEDOR')>=0 && t.indexOf('ARTICULO')>=0 && t.indexOf('PERSONA QUE SOLICITA')>=0;
+  }
+  function detectarMarcaModelo(articulo){
+    var marca='';
+    for(var b=0;b<MARCAS.length;b++){ if(new RegExp('\\b'+MARCAS[b].replace(/[-]/g,'\\-')+'\\b','i').test(articulo)){ marca=MARCAS[b]; break; } }
+    return { marca: marca, modelo: String(articulo||'').trim().slice(0,90) };
+  }
+  function parseRequisicionTabla(words, textoCompleto){
+    var W=(words||[]).filter(function(w){ return w && w.text && w.text.trim() && w.bbox; }).map(function(w){
+      return { text:w.text.trim(), norm:quitarTildes(w.text).toUpperCase().replace(/[^A-Z0-9]/g,''),
+        x0:w.bbox.x0, x1:w.bbox.x1, y0:w.bbox.y0, y1:w.bbox.y1,
+        xc:(w.bbox.x0+w.bbox.x1)/2, yc:(w.bbox.y0+w.bbox.y1)/2 };
+    });
+    if(!W.length) return null;
+
+    var alturas=W.map(function(w){return w.y1-w.y0;}).sort(function(a,b){return a-b;});
+    var altura=alturas[Math.floor(alturas.length/2)]||20;
+
+    function buscar(norm, desdeX){
+      desdeX=desdeX||-1;
+      var cand=W.filter(function(w){ return w.norm===norm && w.x0>desdeX; });
+      cand.sort(function(a,b){ return a.x0-b.x0; });
+      return cand[0]||null;
+    }
+    var hProveedor=buscar('PROVEEDOR');
+    var hArticulo=buscar('ARTICULO')||buscar('ARTCULO'); // por si el acento se lee distinto
+    if(!hProveedor||!hArticulo) return null; // no se pudo anclar la tabla: que use el parser genérico
+
+    var yBandMin=Math.min(hProveedor.y0,hArticulo.y0)-altura*0.6;
+    var hCant1=buscar('CANTIDAD', hArticulo.x0);
+    var hValor1=buscar('VALOR', hCant1?hCant1.x0:hArticulo.x0);
+    var hIva=buscar('IVA', hValor1?hValor1.x0:hArticulo.x0);
+    var hValor2=buscar('VALOR', (hValor1?hValor1.x0:hArticulo.x0)+40);
+    var hCant2=buscar('CANTIDAD', hValor2?hValor2.x0:(hIva?hIva.x0:hArticulo.x0)); // "cantidad autorizada" (no se usa)
+
+    var anchors=[hProveedor,hArticulo,hCant1,hValor1,hIva,hValor2].filter(Boolean);
+    var yBandMax=Math.max.apply(null, anchors.map(function(a){return a.y1;})) + altura*2.6; // deja espacio a encabezados de 2 líneas
+
+    // bounds = [0, finProveedor, finArticulo, finCant, finValorUnit, finIva, finValorTotal]
+    // cada límite es el punto medio entre el final de una columna y el comienzo de la siguiente,
+    // calculado en el mismo orden en que aparecen las columnas de izquierda a derecha.
+    var b1 = hArticulo.x0-6;
+    var b2 = hCant1 ? (hArticulo.x1+hCant1.x0)/2 : b1+200;
+    var b3 = hValor1 ? (hCant1? (hCant1.x1+hValor1.x0)/2 : hValor1.x0-6) : b2+140;
+    var b4 = hIva ? (hValor1? (hValor1.x1+hIva.x0)/2 : hIva.x0-6) : b3+140;
+    var b5 = hValor2 ? (hIva? (hIva.x1+hValor2.x0)/2 : hValor2.x0-6) : b4+140;
+    var b6 = hCant2 ? hCant2.x0-6 : (hValor2? hValor2.x1+260 : b5+260);
+    var bounds=[0, b1, b2, b3, b4, b5, b6];
+
+    function colDe(xc){ for(var i=1;i<bounds.length;i++){ if(xc<bounds[i]) return i-1; } return bounds.length-2; }
+
+    var filas=W.filter(function(w){ return w.y0>=yBandMax; }).sort(function(a,b){ return a.yc-b.yc; });
+    var grupos=[];
+    filas.forEach(function(w){
+      var g=grupos[grupos.length-1];
+      if(g && Math.abs(w.yc-g.yc) <= altura*0.75){ g.palabras.push(w); g.yc=(g.yc*g.n+w.yc)/(g.n+1); g.n++; }
+      else grupos.push({ yc:w.yc, n:1, palabras:[w] });
+    });
+
+    var productos=[];
+    grupos.forEach(function(g){
+      var cols=[[],[],[],[],[],[]];
+      g.palabras.forEach(function(w){ var c=colDe(w.xc); if(c>=0&&c<6) cols[c].push(w); });
+      function texto(c){ return cols[c].sort(function(a,b){return a.x0-b.x0;}).map(function(w){return w.text;}).join(' ').trim(); }
+      var proveedorTxt=texto(0), articuloTxt=texto(1), cantTxt=texto(2), valorUniTxt=texto(3), valorTotTxt=texto(5);
+      var esTotalGeneral=/^total\b/i.test(quitarTildes(proveedorTxt+' '+articuloTxt));
+      if(esTotalGeneral) return;
+      if(!articuloTxt || articuloTxt.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/g,'').length<3) return; // fila vacía/placeholder
+
+      var cantidad=parseInt((cantTxt.match(/\d+/)||[])[0],10)||1;
+      var montosU=montosEn(valorUniTxt);
+      var valor = montosU.length? montosU[0] : 0;
+      if(!valor){ var montosT=montosEn(valorTotTxt); if(montosT.length) valor=Math.round(montosT[0]/cantidad); }
+
+      var mm=detectarMarcaModelo(articuloTxt);
+      productos.push({
+        categoria: adivinarCategoria(articuloTxt),
+        proveedor: proveedorTxt.replace(/[|_~«»"“”]/g,'').trim().slice(0,70),
+        valor: valor,
+        cantidad: cantidad,
+        marca: mm.marca,
+        modelo: mm.modelo,
+        serial: ''
+      });
+    });
+
+    if(!productos.length) return null;
+    var fechaSolicitud = parseFactura(textoCompleto||'').fecha;
+    return { fecha: fechaSolicitud, productos: productos };
+  }
+
   /* Prepara la foto: respeta la orientación del celular, la reduce, la pasa a grises y sube el contraste. */
   function cargarImagen(file){
     return new Promise(function(ok,ko){ var url=URL.createObjectURL(file); var img=new Image(); img.onload=function(){ ok(img); }; img.onerror=ko; img.src=url; });
@@ -580,7 +679,7 @@
     }
     aviso('📄 Leyendo el texto'+(mejor.giro?' (foto girada '+mejor.giro+'°)':'')+'…');
     var fin=await worker.recognize(prepararCanvas(img,2400,mejor.giro));
-    return {text:fin.data.text||'', confidence:Math.round(fin.data.confidence||0), giro:mejor.giro};
+    return {text:fin.data.text||'', confidence:Math.round(fin.data.confidence||0), giro:mejor.giro, words:fin.data.words||[]};
   }
 
   var facturaModal=document.getElementById('facturaModal');
@@ -588,14 +687,23 @@
   var facturaPreview=document.getElementById('facturaPreview');
   var facturaForm=document.getElementById('facturaForm');
   var facturaGuardarBtn=document.getElementById('facturaGuardar');
+  var facturaOtraFotoBtn=document.getElementById('facturaOtraFoto');
+  var facturaAgregarFilaBtn=document.getElementById('facturaAgregarFila');
+  var facturaTbody=document.getElementById('facturaTbody');
   var facturaRawText=document.getElementById('facturaRawText');
+  var rawTextAcumulado=[];
+  var productosPendientes=[]; // [{categoria,marca,modelo,serial,proveedor,fecha,cantidad,valor}]
 
   function abrirModalFactura(){
     facturaModal.style.display='flex';
-    facturaStatus.textContent='Selecciona o toma una foto de la factura/cotización.';
+    facturaStatus.textContent='Selecciona o toma una foto de la factura, cotización o requisición.';
     facturaPreview.style.display='none';
     facturaForm.style.display='none';
     facturaGuardarBtn.style.display='none';
+    facturaOtraFotoBtn.style.display='none';
+    productosPendientes=[];
+    rawTextAcumulado=[];
+    facturaTbody.innerHTML='';
     document.getElementById('fotoFacturaInput').value='';
     document.getElementById('fotoFacturaInput').click();
   }
@@ -603,6 +711,11 @@
   document.getElementById('addFoto').addEventListener('click', abrirModalFactura);
   document.getElementById('facturaCancel').addEventListener('click', cerrarModalFactura);
   facturaModal.addEventListener('click', function(e){ if(e.target===facturaModal) cerrarModalFactura(); });
+  facturaOtraFotoBtn.addEventListener('click', function(){
+    facturaStatus.textContent='Selecciona o toma otra foto (se agregará a lo que ya tienes).';
+    document.getElementById('fotoFacturaInput').value='';
+    document.getElementById('fotoFacturaInput').click();
+  });
 
   function llenarCategoriaSelect(sel, val){
     sel.innerHTML='';
@@ -613,7 +726,7 @@
 
   document.getElementById('fotoFacturaInput').addEventListener('change', function(e){
     var file = e.target.files && e.target.files[0];
-    if (!file) { cerrarModalFactura(); return; }
+    if (!file) { if(!productosPendientes.length) cerrarModalFactura(); return; }
 
     var reader = new FileReader();
     reader.onload = function(ev){ facturaPreview.src = ev.target.result; facturaPreview.style.display='block'; };
@@ -622,57 +735,109 @@
     facturaStatus.textContent = '🔎 Leyendo la foto (OCR)… esto puede tardar unos segundos.';
 
     if (!window.Tesseract) {
-      facturaStatus.textContent = 'No se pudo cargar el lector de texto (sin conexión a internet). Completa los datos manualmente.';
-      mostrarFormularioFactura({}, '');
+      facturaStatus.textContent = 'No se pudo cargar el lector de texto (sin conexión a internet). Agrega los productos manualmente con "＋ Agregar fila vacía".';
+      agregarProductoVacio();
       return;
     }
 
     leerFoto(file, function(msg){ facturaStatus.textContent=msg; })
       .then(function(res){
-        var campos = parseFactura(res.text);
-        var hallados = ['proveedor','fecha','valor','marca','modelo','serial','categoria'].filter(function(k){ return campos[k]; }).length;
+        rawTextAcumulado.push(res.text||'');
+        facturaRawText.textContent = rawTextAcumulado.join('\n\n----------\n\n') || '(sin texto detectado)';
+
+        var nuevos=[];
+        if (esRequisicion(res.text)) {
+          var tabla = parseRequisicionTabla(res.words, res.text);
+          if (tabla && tabla.productos.length) {
+            nuevos = tabla.productos.map(function(p){ return Object.assign({fecha: tabla.fecha||''}, p); });
+          }
+        }
+        if (!nuevos.length) {
+          // documento de un solo producto (factura/cotización), o no se pudo reconstruir la tabla
+          var campos = parseFactura(res.text);
+          nuevos = [{ categoria:campos.categoria, marca:campos.marca, modelo:campos.modelo, serial:campos.serial,
+                      proveedor:campos.proveedor, fecha:campos.fecha, cantidad:campos.cantidad||1, valor:campos.valor||0 }];
+        }
+        nuevos.forEach(function(p){ productosPendientes.push(p); });
+
         facturaStatus.textContent = res.confidence<55
-          ? '⚠️ La foto se leyó con baja calidad ('+res.confidence+'%). Revisa los datos; si salen mal, toma la foto derecha, de cerca y con buena luz.'
-          : '✅ Listo: se detectaron '+hallados+' dato(s). Revisa y corrige antes de guardar.';
-        mostrarFormularioFactura(campos, res.text);
+          ? '⚠️ La foto se leyó con baja calidad ('+res.confidence+'%). Revisa los datos de cada producto; si algo falta, toma la foto derecha, de cerca y con buena luz.'
+          : '✅ Se detectaron '+nuevos.length+' producto(s) en esta foto. Revisa y corrige cada fila antes de guardar. Puedes tomar otra foto para agregar más.';
+        renderProductosPendientes();
       })
       .catch(function(err){
-        facturaStatus.textContent = 'No se pudo leer el texto de la foto automáticamente. Completa los datos manualmente.';
-        mostrarFormularioFactura({}, '');
+        facturaStatus.textContent = 'No se pudo leer el texto de la foto automáticamente. Agrega el producto manualmente con "＋ Agregar fila vacía".';
+        agregarProductoVacio();
       });
   });
 
-  function mostrarFormularioFactura(campos, rawText){
-    llenarCategoriaSelect(document.getElementById('fCategoria'), campos.categoria);
-    document.getElementById('fProveedor').value = campos.proveedor || '';
-    document.getElementById('fMarca').value = campos.marca || '';
-    document.getElementById('fModelo').value = campos.modelo || '';
-    document.getElementById('fSerial').value = campos.serial || '';
-    document.getElementById('fFecha').value = campos.fecha || '';
-    document.getElementById('fCantidad').value = campos.cantidad || 1;
-    document.getElementById('fValor').value = campos.valor || 0;
-    facturaRawText.textContent = rawText || '(sin texto detectado)';
+  function agregarProductoVacio(){
+    productosPendientes.push({ categoria:'', marca:'', modelo:'', serial:'', proveedor:'', fecha:'', cantidad:1, valor:0 });
+    renderProductosPendientes();
+  }
+  facturaAgregarFilaBtn.addEventListener('click', agregarProductoVacio);
+
+  function renderProductosPendientes(){
+    facturaTbody.innerHTML='';
+    productosPendientes.forEach(function(p, idx){
+      var tr=document.createElement('tr');
+
+      var tdCat=document.createElement('td');
+      var selCat=document.createElement('select'); selCat.className='inp';
+      llenarCategoriaSelect(selCat, p.categoria);
+      selCat.addEventListener('change', function(){ productosPendientes[idx].categoria=selCat.value; });
+      tdCat.appendChild(selCat); tr.appendChild(tdCat);
+
+      function campoTexto(valor, onChange, tipo, min){
+        var td=document.createElement('td');
+        var inp=document.createElement('input'); inp.className='inp'; inp.type=tipo||'text';
+        if(min!==undefined) inp.min=min;
+        inp.value=valor||(tipo==='number'?0:'');
+        inp.addEventListener('input', function(){ onChange(inp.value); });
+        td.appendChild(inp); return td;
+      }
+      tr.appendChild(campoTexto(p.marca, function(v){ productosPendientes[idx].marca=v; }));
+      tr.appendChild(campoTexto(p.modelo, function(v){ productosPendientes[idx].modelo=v; }));
+      tr.appendChild(campoTexto(p.serial, function(v){ productosPendientes[idx].serial=v; }));
+      tr.appendChild(campoTexto(p.proveedor, function(v){ productosPendientes[idx].proveedor=v; }));
+      tr.appendChild(campoTexto(p.fecha, function(v){ productosPendientes[idx].fecha=v; }, 'date'));
+      tr.appendChild(campoTexto(p.cantidad, function(v){ productosPendientes[idx].cantidad=num(v)||1; }, 'number', 1));
+      tr.appendChild(campoTexto(p.valor, function(v){ productosPendientes[idx].valor=num(v)||0; }, 'number', 0));
+
+      var tdDel=document.createElement('td');
+      var btnDel=document.createElement('button'); btnDel.type='button'; btnDel.textContent='✕';
+      btnDel.style.cssText='border:none;background:none;color:#a33;font-weight:bold;cursor:pointer;font-size:15px;';
+      btnDel.addEventListener('click', function(){ productosPendientes.splice(idx,1); renderProductosPendientes(); });
+      tdDel.appendChild(btnDel); tr.appendChild(tdDel);
+
+      facturaTbody.appendChild(tr);
+    });
     facturaForm.style.display='block';
-    facturaGuardarBtn.style.display='inline-flex';
+    facturaGuardarBtn.style.display = productosPendientes.length ? 'inline-flex' : 'none';
+    facturaOtraFotoBtn.style.display='inline-flex';
   }
 
   facturaGuardarBtn.addEventListener('click', function(){
-    var rec = {
-      id: newId(),
-      categoria: document.getElementById('fCategoria').value,
-      marca: document.getElementById('fMarca').value.trim(),
-      modelo: document.getElementById('fModelo').value.trim(),
-      serial: document.getElementById('fSerial').value.trim(),
-      proveedor: document.getElementById('fProveedor').value.trim(),
-      fecha: document.getElementById('fFecha').value.trim(),
-      cantidad: num(document.getElementById('fCantidad').value) || 1,
-      valor: num(document.getElementById('fValor').value) || 0,
-      estado: 'En proceso'
-    };
-    data.push(rec);
+    if(!productosPendientes.length) return;
+    productosPendientes.forEach(function(p){
+      data.push({
+        id: newId(),
+        categoria: p.categoria||'',
+        marca: (p.marca||'').trim(),
+        modelo: (p.modelo||'').trim(),
+        serial: (p.serial||'').trim(),
+        proveedor: (p.proveedor||'').trim(),
+        fecha: (p.fecha||'').trim(),
+        cantidad: num(p.cantidad) || 1,
+        valor: num(p.valor) || 0,
+        estado: 'En proceso'
+      });
+    });
+    var n=productosPendientes.length;
     save(); render();
     cerrarModalFactura();
-    toast('✅ Compra registrada desde la foto. Revisa la fila y ajusta si hace falta.');
+    productosPendientes=[]; rawTextAcumulado=[];
+    toast('✅ '+n+(n===1?' compra registrada':' compras registradas')+' desde la(s) foto(s). Revisa las filas y ajusta si hace falta.');
   });
 
   /* ---- arranque ---- */
