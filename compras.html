@@ -608,12 +608,50 @@
       else grupos.push({ yc:w.yc, n:1, palabras:[w] });
     });
 
-    var productos=[];
-    grupos.forEach(function(g){
+    // (1) Texto de cada columna por renglón visual.
+    var filasT = grupos.map(function(g){
       var cols=[[],[],[],[],[],[]];
       g.palabras.forEach(function(w){ var c=colDe(w.xc); if(c>=0&&c<6) cols[c].push(w); });
       function texto(c){ return cols[c].sort(function(a,b){return a.x0-b.x0;}).map(function(w){return w.text;}).join(' ').trim(); }
-      var proveedorTxt=texto(0), articuloTxt=texto(1), cantTxt=texto(2), valorUniTxt=texto(3), valorTotTxt=texto(5);
+      var cantTxt=texto(2), valorUniTxt=texto(3), valorTotTxt=texto(5);
+      return {
+        proveedor:texto(0), articulo:texto(1), cantTxt:cantTxt, valorUniTxt:valorUniTxt, valorTotTxt:valorTotTxt,
+        hasQty: /\d/.test(cantTxt),
+        hasValor: (montosEn(valorUniTxt).length>0 || montosEn(valorTotTxt).length>0)
+      };
+    });
+
+    // (2) Unir las líneas que son CONTINUACIÓN de la descripción de un producto.
+    // Un renglón empieza un producto nuevo solo si trae cantidad, o valor, o un
+    // nombre de proveedor propio. Si no (es solo más texto de descripción que se
+    // pasó al siguiente renglón), se pega al producto de arriba en vez de crear otro.
+    var PALABRAS_DESC = {}; // palabras que NO cuentan como "proveedor" (son parte de la descripción)
+    ['PULGADAS','PULGADA','PULG','BASE','TECHO','PARA','CON','DEL','LOS','LAS','TABLET','CELULAR','CEL',
+     'TV','LED','LCD','USB','HDMI','SOPORTE','PANTALLA','MONITOR','TECLADO','MOUSE','CABLE','CARGADOR',
+     'NEGRO','BLANCO','UNIDAD','UNIDADES','REF','MODELO','COLOR','TAMANO','PULGADAS.','DE','EL','LA','POR','REV']
+      .forEach(function(p){ PALABRAS_DESC[p]=true; });
+    function pareceProveedor(txt){
+      var toks=quitarTildes(String(txt||'')).toUpperCase().replace(/[^A-Z0-9\s]/g,' ').split(/\s+/).filter(Boolean);
+      for(var i=0;i<toks.length;i++){ if(toks[i].length>=4 && !/^\d+$/.test(toks[i]) && !PALABRAS_DESC[toks[i]]) return true; }
+      return false;
+    }
+    var filas2=[];
+    filasT.forEach(function(r){
+      var prev=filas2[filas2.length-1];
+      var esContinuacion = prev && !r.hasQty && !r.hasValor && !pareceProveedor(r.proveedor)
+                           && prev.articulo.length < 110; // no dejar crecer un producto sin fin
+      if(esContinuacion){
+        if(r.proveedor) prev.articulo=(prev.articulo+' '+r.proveedor).replace(/\s+/g,' ').trim(); // texto que se coló en la 1a columna
+        if(r.articulo)  prev.articulo=(prev.articulo+' '+r.articulo).replace(/\s+/g,' ').trim();
+      } else {
+        filas2.push({ proveedor:r.proveedor, articulo:r.articulo, cantTxt:r.cantTxt, valorUniTxt:r.valorUniTxt, valorTotTxt:r.valorTotTxt });
+      }
+    });
+
+    // (3) Un producto por fila ya unificada.
+    var productos=[];
+    filas2.forEach(function(r){
+      var proveedorTxt=r.proveedor, articuloTxt=r.articulo, cantTxt=r.cantTxt, valorUniTxt=r.valorUniTxt, valorTotTxt=r.valorTotTxt;
       var esTotalGeneral=/^total\b/i.test(quitarTildes(proveedorTxt+' '+articuloTxt));
       if(esTotalGeneral) return;
       if(!articuloTxt || articuloTxt.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/g,'').length<3) return; // fila vacía/placeholder
